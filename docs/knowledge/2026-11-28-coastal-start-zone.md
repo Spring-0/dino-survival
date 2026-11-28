@@ -4,7 +4,7 @@
 - Date researched: 2026-11-28
 - Applicable reference product: ARK: Survival Ascended (UE5 remake), patch line v98.x, The Island map, spawn region "South Zone 2". ASE used only where ASA data is absent.
 - Rights status: public gameplay documentation and guides, re-expressed in original language. No expressive text copied. Item and creature names are short factual labels.
-- Status: PROPOSED — not approved for implementation use until the human owner records approval.
+- Status: APPROVED for implementation use by the human owner, 2026-11-28 (recorded with slice plan approval).
 - Sources: ark.wiki.gg (Spawn Locations, Engrams, Taming, creature pages, Getting Started), dododex.com, itemlevel.net, primagames.com, g-portal.com guide, ase.gg, accessed 2026-11-28.
 
 ## Geography

@@ -1,6 +1,6 @@
 # Plan: Slice 1 — South Shore starter biome
 
-Status: DRAFT reviewed by GLM 5.3 (findings addressed below). Human approval of this plan also records approval of knowledge notes K-CZ and K-MCP for implementation use (status flips to APPROVED in those notes when the human records the decision). Owner decides merge and every scope change.
+Status: APPROVED by the human owner (2026-11-28). This approval also records knowledge notes K-CZ and K-MCP as APPROVED for implementation use. Owner decides every future merge and scope change. Planning and review roles use Z.ai: GLM 5.3 (non-Flash), per owner note.
 Branches: planning on `glm/slice-1-plan`; implementation milestones get dedicated branches (`codex/m<N>-<name>`) from `main` after the human approves this plan.
 Citations: [K-CZ](../knowledge/2026-11-28-coastal-start-zone.md), [K-MCP](../knowledge/2026-11-28-unreal-mcp-58.md), [roadmap](../roadmap.md), [tooling](../tooling.md).
 
@@ -62,11 +62,12 @@ Environment: ~600 × 600 m playable: beach arc, treeline band, river mouth with 
 
 | Role | Model (provider kilo) | Effort |
 | --- | --- | --- |
-| Orchestrator, researcher, spec writer | Z.ai: GLM 5.3 Flash | high for plans/reviews/specs; low for lookups |
-| Independent plan/code reviewer | Z.ai: GLM 5.3 Flash | high |
+| Orchestrator, spec writer | Z.ai: GLM 5.3 | high for plans/specs |
+| Independent plan/code reviewer | Z.ai: GLM 5.3 | high |
+| Quick lookups, mechanical research | Z.ai: GLM 5.3 Flash | low |
 | Implementation (C++/Blueprint author) | OpenAI: GPT-5.3-Codex | medium default; xhigh only for StateTree/AI and taming state machines |
 | Mechanical edits (renames, config, INI) | OpenAI: GPT 5.3 Codex (Fast) | low or none |
-| QA evidence review | Z.ai: GLM 5.3 Flash | high; human performs playtest acceptance |
+| QA evidence review | Z.ai: GLM 5.3 | high; human performs playtest acceptance |
 
 This review is the GLM second-reviewer trial from [phase0](../phase0.md): judge it on confirmed findings versus cost before making GLM a recurring reviewer. Codex desktop app runs editor writes from the trusted smoke worktree root with `.codex/config.toml` already configured (K-MCP-07). Editor write access stays with one writer per session. GLM never edits engine packages; review is read-only against candidate SHAs. Audit ledger: `.local/audit/audit.jsonl` per worktree, written by one process; at each human merge the verdict plus evidence filenames are copied into the Git review record (commit message or merged docs note) so the trail is reconstructable from the repository alone.
 
