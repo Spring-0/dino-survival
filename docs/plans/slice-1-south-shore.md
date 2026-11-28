@@ -65,9 +65,9 @@ Environment: ~600 × 600 m playable: beach arc, treeline band, river mouth with 
 | Orchestrator, spec writer | Z.ai: GLM 5.3 | high for plans/specs |
 | Independent plan/code reviewer | Z.ai: GLM 5.3 | high |
 | Quick lookups, mechanical research | Z.ai: GLM 5.3 Flash | low |
-| Implementation (C++/Blueprint author) | OpenAI: GPT-5.3-Codex | medium default; xhigh only for StateTree/AI and taming state machines |
-| Complex or stalled systems (fallback) | OpenAI: GPT-6.2 Sol (owner-approved 2026-11-28) | high default; max only for hard-to-reverse decisions |
-| Mechanical edits (renames, config, INI) | OpenAI: GPT 5.3 Codex (Fast) | low or none |
+| Implementation (C++/Blueprint author) | OpenAI: GPT-6.2 Sol (owner decision 2026-11-28: Sol for all coding and agent work — quarter of Astra's cost; Codex-variant models retired) | medium default; high for StateTree/AI and taming state machines |
+| Complex problems or hard reasoning (fallback) | OpenAI: GPT-6.2 Astra | high; max only for hard-to-reverse decisions |
+| Mechanical edits (renames, config, INI) | OpenAI: GPT-6.2 Sol | low |
 | QA evidence review | Z.ai: GLM 5.3 | high; human performs playtest acceptance |
 
 This review is the GLM second-reviewer trial from [phase0](../phase0.md): judge it on confirmed findings versus cost before making GLM a recurring reviewer. Codex desktop app runs editor writes from the trusted smoke worktree root with `.codex/config.toml` already configured (K-MCP-07). Editor write access stays with one writer per session. GLM never edits engine packages; review is read-only against candidate SHAs. Audit ledger: `.local/audit/audit.jsonl` per worktree, written by one process; at each human merge the verdict plus evidence filenames are copied into the Git review record (commit message or merged docs note) so the trail is reconstructable from the repository alone.
@@ -85,7 +85,7 @@ Human approval protocol (owner decision 2026-11-28): approval is recorded by the
 
 ## Version record
 
-UE 5.8 CL-58902052 · Git LFS 3.5.1 · Python 3.12.10 · Codex desktop app (CLI in `AppData\Local\OpenAI\Codex\bin`; app default model `gpt-6.2-sol` is unrelated to project tasks — project tasks pin the models above) · baseline `d3c69bf` · ArksSmoke fixture project exists in worktree `arkscale-wt-phase0` on branch `codex/phase-0-smoke` with `ModelContextProtocol`, `AllToolsets`, `CommonUI` enabled in `ArksSmoke.uproject`.
+UE 5.8 CL-58902052 · Git LFS 3.5.1 · Python 3.12.10 · FASTBuild v1.20 (required for UBT builds on this machine, see K-MCP-17) · Codex desktop app (CLI in `AppData\Local\OpenAI\Codex\bin`; app default model `gpt-6.2-sol` is unrelated to project tasks — project tasks pin the models above) · baseline `d3c69bf` · ArksSmoke fixture project exists in worktree `arkscale-wt-phase0` on branch `codex/phase-0-smoke` with `ModelContextProtocol`, `AllToolsets`, `CommonUI` enabled in `ArksSmoke.uproject`.
 
 ## Zen blocker (2026-11-28) — resolved for this machine
 
