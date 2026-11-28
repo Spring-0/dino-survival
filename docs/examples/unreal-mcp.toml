@@ -4,6 +4,5 @@
 [mcp_servers.arks_unreal]
 url = "http://127.0.0.1:8000/mcp"
 default_tools_approval_mode = "prompt"
-enabled_tools = ["list_toolsets", "describe_toolset", "call_tool"]
-startup_timeout_sec = 10
+startup_timeout_sec = 20
 tool_timeout_sec = 45
