@@ -53,4 +53,8 @@ protected:
 
     UPROPERTY(EditAnywhere, Category = "Movement")
     float MaxWalkSpeed = 300.0f;
+
+private:
+    void EnsureDefaultInputAssets();
+    void AddDefaultInputMappingContext();
 };
