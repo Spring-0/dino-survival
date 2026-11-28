@@ -1,0 +1,9 @@
+# Review before copying to .codex/config.toml in the trusted ArkScale workspace.
+# In tool-search mode, call_tool dispatches editor changes, so allow it only
+# for the disposable fixture and review its arguments at the Codex prompt.
+[mcp_servers.arks_unreal]
+url = "http://127.0.0.1:8000/mcp"
+default_tools_approval_mode = "prompt"
+enabled_tools = ["list_toolsets", "describe_toolset", "call_tool"]
+startup_timeout_sec = 10
+tool_timeout_sec = 45
