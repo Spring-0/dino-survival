@@ -1,0 +1,88 @@
+# Plan: Slice 1 — South Shore starter biome
+
+Status: DRAFT reviewed by GLM 5.3 (findings addressed below). Human approval of this plan also records approval of knowledge notes K-CZ and K-MCP for implementation use (status flips to APPROVED in those notes when the human records the decision). Owner decides merge and every scope change.
+Branches: planning on `glm/slice-1-plan`; implementation milestones get dedicated branches (`codex/m<N>-<name>`) from `main` after the human approves this plan.
+Citations: [K-CZ](../knowledge/2026-11-28-coastal-start-zone.md), [K-MCP](../knowledge/2026-11-28-unreal-mcp-58.md), [roadmap](../roadmap.md), [tooling](../tooling.md).
+
+## Goal
+
+One playable Windows build: the player spawns in an original coastal starter biome (beach, treeline, river mouth) with primitive tools, a buildable shelter, an original creature roster of five behavior classes across six entries, and a working gather → craft → shelter → cook → tame loop, single-player, one session (persistence deferred). Original art, text, branding, and UI throughout; no reference code or content.
+
+## Acceptance criteria (human-checked)
+
+1. Fresh session: player spawns on the beach, moves, sprints, jumps, swims short distances without clipping (M2).
+2. Punch a tree and a rock node, harvest wood/thatch/stone/flint/fiber; items appear in inventory; CommonUI inventory opens/closes with keyboard and controller, preserves contents, and blocks double-pickup (M3–M4).
+3. Craft stone pick, stone hatchet, spear, torch, campfire, thatch set; placing and crafting raises player level and reveals level-gated recipes; place the campfire, cook raw meat, and eat berries and cooked meat to restore hunger/health (M4).
+4. Encounter all creature behavior classes in their documented style (ambient, skittish, retaliating, minor-aggressive ranged-spit threat, ambient fish/shell); the spitter attacks on sight at close range; killing a creature yields harvestable raw meat, and shoreclams are hand-collectable; the player can die and respawn at the placed sleeping bag (M5–M6).
+5. Knock out the ambient bird and the skittish herbivore with club/slingshot, feed berries, watch the tame complete; tamed skittish herbivore follows and can be ridden with its saddle (M7).
+6. Packaged Win64 build runs the full scripted loop; frame time on the dev machine stays within a recorded baseline budget (M8).
+
+## Roadmap delta — human decision required
+
+The roadmap puts creatures in Phase 4, after multiplayer (Phase 2) and region systems (Phase 3). The owner's first deliverable pulls a minimal creature set forward into the first playable slice, single-player, and defers multiplayer, persistence, and world streaming. Consequences: save/replication costs arrive later (creature state, tamed ownership, world state must be designed replication-ready but untested in multiplayer), and Phase 2–4 merge later with more content to regression-test. Recommendation: accept the reorder; keep every data model replicated-shape from day one (state on components, authority-friendly).
+
+## Content spec (original names; K-CZ citations)
+
+| ArkScale name | Role | Behavior | Notes |
+| --- | --- | --- | --- |
+| Scruffowl | Ambient bird (K-CZ-24) | Passive, flees when hit | First KO tame; egg layer later |
+| Creststrider | Skittish herbivore (K-CZ-24) | Flees on approach | Bola + club/slingshot tame; first rideable pack mount |
+| Trihorn grazer | Retaliating grazer (K-CZ-24) | Docile until attacked, herd assist | Berry gatherer, defensive mount |
+| Frillspitter | Minor carnivore threat (K-CZ-24) | Aggressive at close range, spit | Teaches melee defense |
+| Riverfish + shoreclam | Ambient food/shells (K-CZ-24) | Harmless | Cooked-food loop; shell = small bonus resource (K-CZ-09) |
+
+Items include-line (K-CZ-25): stone pick, stone hatchet, torch, spear, wooden club, slingshot, bola, thatch set (foundation, wall, ceiling, doorframe, door), campfire, sleeping bag, storage box, mortar & pestle, narcotics, two original berry types (one food, one narcotic), raw/cooked meat, Creststrider saddle. Defer: bow + stone arrows, tranq arrows, cloth/hide armor, waterskin (no thirst system this slice), metal tier, crops, kibble, rafts, thief species.
+
+Environment: ~600 × 600 m playable: beach arc, treeline band, river mouth with visual water bodies (drinking and temperature systems are deferred to a later slice), offshore shelf with fish (K-CZ-01/02). Day/night cycle for lighting and visibility only; the night-chill mechanic from K-CZ-04 is deferred. Wild levels 1–40 band, 5-step (K-CZ-13).
+
+## Systems architecture (original, replication-ready shapes)
+
+- **Data-first content.** `ASItemDefinition`, `ASRecipeDefinition`, `ASCreatureDefinition` as UPrimaryDataAsset classes; all items/recipes/species are assets, not code branches. Species stats, drops, food preferences, torpor thresholds live in data.
+- **Player.** `ASCharacter` (Enhanced Input, third person), survival stats component (health, hunger, stamina), XP/level component (harvesting, crafting, and kills grant XP; level gates recipe visibility), interaction trace component.
+- **Items and inventory.** Inventory component holding `{ItemId, Count}` entries; pickup actors; crafting menu reads recipe assets; engram-lite = level-gated recipe visibility (K-CZ-17). CommonUI inventory screen on a project-owned screen stack; keyboard + controller navigation.
+- **Harvesting.** Resource node actors (tree, rock, bush) with yield tables per tool class; punch = bare hands, tools bias yields (K-CZ-06).
+- **Creatures.** Shared `ASCreatureBase` pawn + StateTree AI (idle/wander, flee, retaliate, aggressive-approach) parameterized by `ASCreatureDefinition`; torpor component + unconscious state + feeding tray inventory for knockout taming (K-CZ-19); tamed state: follow/stop, ride for Creststrider.
+- **World.** Landscape blockout, Water plugin river/lake, instanced foliage, spawn-volume-driven creature spawning with weights (K-CZ-10), directional-sun day/night cycle.
+- **HUD.** Survival stat bars, hotbar subset (pick/hatchet/spear/torch/food), prompts. CommonUI; original visual identity.
+
+## Milestones (one branch each; candidate SHAs in ledger; five-gate review per [roadmap](../roadmap.md))
+
+| # | Branch | Deliverable | Exit check |
+| --- | --- | --- | --- |
+| M1 | `codex/phase-0-smoke` | Phase 0 remainder: Codex ↔ editor bridge proof on ArksSmoke fixture (probe tools, spawn cube, open/save fixture Widget Blueprint, save/reopen persistence, stop server) + deliberately blocked gate, then full gate and human merge | Phase 0 human acceptance per [roadmap](../roadmap.md) |
+| M2 | `codex/m2-movement-map` | South Shore blockout + player movement/swim | AC 1; packaged dev-build smoke |
+| M3 | `codex/m3-inventory-pickup` | Item defs, inventory component, CommonUI inventory, one pickup | Roadmap Phase 1 checks |
+| M4 | `codex/m4-harvest-craft` | Nodes, tools, recipes, placement (campfire, thatch), cooking, hunger loop | AC 2–3 |
+| M5 | `codex/m5-creatures-passive` | Scruffowl, Creststrider, Trihorn, fish + spawn volumes | AC 4 (passive half) |
+| M6 | `codex/m6-threat-death` | Frillspitter aggression, player death/respawn/sleeping bag | AC 4 (threat half) |
+| M7 | `codex/m7-taming` | Torpor, knockout taming, follow, saddle + ride | AC 5 |
+| M8 | `codex/m8-slice-integration` | Full-loop scripted playtest, performance baseline (Unreal Insights), packaged build | AC 6; slice review |
+
+## Orchestration (model → effort mapping)
+
+| Role | Model (provider kilo) | Effort |
+| --- | --- | --- |
+| Orchestrator, researcher, spec writer | Z.ai: GLM 5.3 Flash | high for plans/reviews/specs; low for lookups |
+| Independent plan/code reviewer | Z.ai: GLM 5.3 Flash | high |
+| Implementation (C++/Blueprint author) | OpenAI: GPT-5.3-Codex | medium default; xhigh only for StateTree/AI and taming state machines |
+| Mechanical edits (renames, config, INI) | OpenAI: GPT 5.3 Codex (Fast) | low or none |
+| QA evidence review | Z.ai: GLM 5.3 Flash | high; human performs playtest acceptance |
+
+This review is the GLM second-reviewer trial from [phase0](../phase0.md): judge it on confirmed findings versus cost before making GLM a recurring reviewer. Codex desktop app runs editor writes from the trusted smoke worktree root with `.codex/config.toml` already configured (K-MCP-07). Editor write access stays with one writer per session. GLM never edits engine packages; review is read-only against candidate SHAs. Audit ledger: `.local/audit/audit.jsonl` per worktree, written by one process; at each human merge the verdict plus evidence filenames are copied into the Git review record (commit message or merged docs note) so the trail is reconstructable from the repository alone.
+
+## Risks and open questions
+
+1. **Experimental bridge.** Epic's MCP is experimental; toolsets cover ~830 tools but PIE-runtime verification is weak (K-MCP-05). Fallback: soft-ue-cli 1.45.0 for PIE widget checks; native editor for anything both miss.
+2. **Creature reorder consequences** above — needs explicit human sign-off.
+3. **First-person vs third-person** — plan assumes third person; ArkScale owns this choice (design decision, K-CZ style).
+4. **Performance envelope unknown.** M8 records the first frame-time/memory baseline; budgets get set there, not before.
+5. **Water plugin** is experimental; if it blocks, fall back to flat-water planes and record the limitation.
+6. **Codex trust** for the smoke worktree root must be granted once in the Codex app (human action).
+
+## Version record
+
+UE 5.8 CL-58902052 · Git LFS 3.5.1 · Python 3.12.10 · Codex desktop app (CLI in `AppData\Local\OpenAI\Codex\bin`; app default model `gpt-6.2-sol` is unrelated to project tasks — project tasks pin the models above) · baseline `d3c69bf` · ArksSmoke fixture project exists in worktree `arkscale-wt-phase0` on branch `codex/phase-0-smoke` with `ModelContextProtocol`, `AllToolsets`, `CommonUI` enabled in `ArksSmoke.uproject`.
+
+## Zen blocker (2026-11-28) — resolved for this machine
+
+Editor launch stalled at `LogZenServiceInstance: Waiting for ZenServer to be ready...` (reproduced twice; zenserver listened and answered HTTP on 8558 while the editor's readiness probe never sent a request). Resolution: launch the editor with the engine-documented cache graph `-DDC=InstalledNoZenLocalFallback`, which skips ZenLocal entirely (BaseEngine.ini `[DerivedDataCacheGraphs]`). With this flag the editor loaded, the MCP server started on port 8000, and tool discovery succeeded. The zen hang remains an open engine-level question; if it recurs on other launches, fall back to this flag permanently and record it in the audit ledger.
