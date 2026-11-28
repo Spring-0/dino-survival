@@ -66,6 +66,7 @@ Environment: ~600 × 600 m playable: beach arc, treeline band, river mouth with 
 | Independent plan/code reviewer | Z.ai: GLM 5.3 | high |
 | Quick lookups, mechanical research | Z.ai: GLM 5.3 Flash | low |
 | Implementation (C++/Blueprint author) | OpenAI: GPT-5.3-Codex | medium default; xhigh only for StateTree/AI and taming state machines |
+| Complex or stalled systems (fallback) | OpenAI: GPT-6.2 Sol (owner-approved 2026-11-28) | high default; max only for hard-to-reverse decisions |
 | Mechanical edits (renames, config, INI) | OpenAI: GPT 5.3 Codex (Fast) | low or none |
 | QA evidence review | Z.ai: GLM 5.3 | high; human performs playtest acceptance |
 
