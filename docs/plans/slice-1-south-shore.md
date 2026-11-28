@@ -71,6 +71,8 @@ Environment: ~600 × 600 m playable: beach arc, treeline band, river mouth with 
 
 This review is the GLM second-reviewer trial from [phase0](../phase0.md): judge it on confirmed findings versus cost before making GLM a recurring reviewer. Codex desktop app runs editor writes from the trusted smoke worktree root with `.codex/config.toml` already configured (K-MCP-07). Editor write access stays with one writer per session. GLM never edits engine packages; review is read-only against candidate SHAs. Audit ledger: `.local/audit/audit.jsonl` per worktree, written by one process; at each human merge the verdict plus evidence filenames are copied into the Git review record (commit message or merged docs note) so the trail is reconstructable from the repository alone.
 
+Human approval protocol (owner decision 2026-11-28): approval is recorded by the owner accepting (merging) the candidate's GitHub PR on https://github.com/Spring-0/dino-survival. Every candidate branch is pushed and opened as a PR; the orchestrator tracks open PRs and treats a merged PR as the human_approval gate pass, writing `.local/audit/approval.md` citing the PR URL and merge SHA; PR feedback or rejection blocks the candidate and is addressed before a new PR.
+
 ## Risks and open questions
 
 1. **Experimental bridge.** Epic's MCP is experimental; toolsets cover ~830 tools but PIE-runtime verification is weak (K-MCP-05). Fallback: soft-ue-cli 1.45.0 for PIE widget checks; native editor for anything both miss.
