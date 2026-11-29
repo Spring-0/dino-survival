@@ -15,3 +15,6 @@ __pycache__/
 .codex/config.toml
 .mcp.json
 .local/
+
+**/Build/Windows/FileOpenOrder/
+

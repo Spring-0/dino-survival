@@ -1,0 +1,30 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "FriendlyName": "ArkScale Game",
+    "Modules": [
+        {
+            "Name": "ArkscaleGame",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
+    "Plugins": [
+        {
+            "Name": "EnhancedInput",
+            "Enabled": true
+        },
+        {
+            "Name": "CommonUI",
+            "Enabled": true
+        },
+        {
+            "Name": "ModelContextProtocol",
+            "Enabled": true
+        },
+        {
+            "Name": "AllToolsets",
+            "Enabled": true
+        }
+    ]
+}
