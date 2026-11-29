@@ -14,6 +14,7 @@ public class ArkscaleGame : ModuleRules
             "InputCore",
             "EnhancedInput",
             "UMG",
+            "SlateCore",
             "CommonUI"
         });
     }

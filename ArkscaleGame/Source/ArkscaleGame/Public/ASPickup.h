@@ -32,6 +32,9 @@ private:
     UPROPERTY(EditInstanceOnly, Category = "Pickup")
     TObjectPtr<const UASItemDefinition> Item;
 
+    UPROPERTY(EditInstanceOnly, Category = "Pickup")
+    FName FallbackItemId = TEXT("demo_shard");
+
     UPROPERTY(EditInstanceOnly, Category = "Pickup", meta = (ClampMin = "1"))
     int32 Count = 1;
 

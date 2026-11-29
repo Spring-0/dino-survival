@@ -1,5 +1,9 @@
 #include "ASPlayerController.h"
 
+#include "ASCharacter.h"
+#include "ASInventoryComponent.h"
+#include "ASInventoryWidget.h"
+#include "ASItemDefinition.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
@@ -8,6 +12,61 @@
 AASPlayerController::AASPlayerController()
 {
     bShowMouseCursor = false;
+    InventoryWidgetClass = UASInventoryWidget::StaticClass();
+}
+
+void AASPlayerController::ToggleInventory()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (InventoryWidget && InventoryWidget->IsInViewport())
+    {
+        InventoryWidget->RequestClose();
+        return;
+    }
+
+    if (!InventoryWidget)
+    {
+        InventoryWidget = CreateWidget<UASInventoryWidget>(this, InventoryWidgetClass);
+        if (!InventoryWidget)
+        {
+            return;
+        }
+        InventoryWidget->CloseRequested.AddUObject(this, &AASPlayerController::CloseInventory);
+    }
+
+    TArray<FASInventoryEntryUI> Entries;
+    const AASCharacter* PossessedCharacter = Cast<AASCharacter>(GetPawn());
+    const UASInventoryComponent* Inventory = PossessedCharacter ? PossessedCharacter->GetInventoryComponent() : nullptr;
+    if (Inventory)
+    {
+        Entries.Reserve(Inventory->GetEntries().Num());
+        for (const FASInventoryEntry& Entry : Inventory->GetEntries())
+        {
+            if (Entry.Item)
+            {
+                Entries.Add({Entry.Item->DisplayName, Entry.Count, Entry.Item->Description});
+            }
+        }
+    }
+
+    InventoryWidget->AddToViewport();
+    FInputModeGameAndUI InputMode;
+    InputMode.SetWidgetToFocus(InventoryWidget->TakeWidget());
+    InputMode.SetHideCursorDuringCapture(false);
+    bShowMouseCursor = true;
+    SetInputMode(InputMode);
+    InventoryWidget->SetEntries(Entries);
+}
+
+void AASPlayerController::CloseInventory()
+{
+    InventoryWidget->RemoveFromParent();
+    bShowMouseCursor = false;
+    SetInputMode(FInputModeGameOnly());
 }
 
 void AASPlayerController::Tick(float DeltaSeconds)

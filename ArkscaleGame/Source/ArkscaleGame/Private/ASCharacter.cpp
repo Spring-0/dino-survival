@@ -1,12 +1,16 @@
 #include "ASCharacter.h"
 
 #include "Animation/AnimInstance.h"
+#include "ASInventoryComponent.h"
+#include "ASPickup.h"
+#include "ASPlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -46,6 +50,8 @@ AASCharacter::AASCharacter()
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
+
+    InventoryComponent = CreateDefaultSubobject<UASInventoryComponent>(TEXT("InventoryComponent"));
 }
 
 void AASCharacter::BeginPlay()
@@ -75,6 +81,12 @@ void AASCharacter::EnsureDefaultInputAssets()
     JumpAction = NewObject<UInputAction>(this, NAME_None, RF_Transient);
     JumpAction->ValueType = EInputActionValueType::Boolean;
 
+    InventoryToggleAction = NewObject<UInputAction>(this, NAME_None, RF_Transient);
+    InventoryToggleAction->ValueType = EInputActionValueType::Boolean;
+
+    InteractAction = NewObject<UInputAction>(this, NAME_None, RF_Transient);
+    InteractAction->ValueType = EInputActionValueType::Boolean;
+
     DefaultMappingContext = NewObject<UInputMappingContext>(this, NAME_None, RF_Transient);
 
     DefaultMappingContext->MapKey(MoveAction, EKeys::W).Modifiers.Add(
@@ -89,6 +101,8 @@ void AASCharacter::EnsureDefaultInputAssets()
     DefaultMappingContext->MapKey(LookAction, EKeys::Mouse2D);
     DefaultMappingContext->MapKey(JumpAction, EKeys::SpaceBar);
     DefaultMappingContext->MapKey(SprintAction, EKeys::LeftShift);
+    DefaultMappingContext->MapKey(InventoryToggleAction, EKeys::Tab);
+    DefaultMappingContext->MapKey(InteractAction, EKeys::E);
 }
 
 void AASCharacter::AddDefaultInputMappingContext()
@@ -143,6 +157,16 @@ void AASCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
             EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
             EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
         }
+
+        if (InventoryToggleAction)
+        {
+            EnhancedInputComponent->BindAction(InventoryToggleAction, ETriggerEvent::Started, this, &AASCharacter::OnInventoryToggle);
+        }
+
+        if (InteractAction)
+        {
+            EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AASCharacter::OnInteract);
+        }
     }
 }
 
@@ -179,4 +203,32 @@ void AASCharacter::StartSprint()
 void AASCharacter::StopSprint()
 {
     GetCharacterMovement()->MaxWalkSpeed = MaxWalkSpeed;
+}
+
+void AASCharacter::OnInventoryToggle()
+{
+    if (AASPlayerController* PlayerController = Cast<AASPlayerController>(Controller))
+    {
+        PlayerController->ToggleInventory();
+    }
+}
+
+void AASCharacter::OnInteract()
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    const FVector Start = GetPawnViewLocation();
+    const FVector End = Start + FollowCamera->GetForwardVector() * 250.0f;
+    FHitResult Hit;
+    if (GetWorld()->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility,
+        FCollisionShape::MakeSphere(40.0f), FCollisionQueryParams(SCENE_QUERY_STAT(InventoryInteract), false, this)))
+    {
+        if (AASPickup* Pickup = Cast<AASPickup>(Hit.GetActor()))
+        {
+            Pickup->TryPickup(InventoryComponent);
+        }
+    }
 }

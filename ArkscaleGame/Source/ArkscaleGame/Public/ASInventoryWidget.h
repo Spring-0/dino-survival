@@ -4,6 +4,8 @@
 #include "CommonUserWidget.h"
 #include "ASInventoryWidget.generated.h"
 
+class UVerticalBox;
+
 USTRUCT(BlueprintType)
 struct ARKSCALEGAME_API FASInventoryEntryUI
 {
@@ -19,7 +21,7 @@ struct ARKSCALEGAME_API FASInventoryEntryUI
     FText Description;
 };
 
-UCLASS(Abstract, Blueprintable)
+UCLASS(Blueprintable)
 class ARKSCALEGAME_API UASInventoryWidget : public UCommonUserWidget
 {
     GENERATED_BODY()
@@ -31,8 +33,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Inventory")
     void RequestClose();
 
+    FSimpleMulticastDelegate CloseRequested;
+
 protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeConstruct() override;
+    virtual FReply NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
     UPROPERTY(BlueprintReadOnly, Category = "Inventory")
     TArray<FASInventoryEntryUI> InventoryEntries;
@@ -42,4 +48,10 @@ protected:
 
     UFUNCTION(BlueprintImplementableEvent, Category = "Inventory")
     void OnCloseRequested();
+
+private:
+    void RefreshEntryList();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UVerticalBox> EntryList;
 };

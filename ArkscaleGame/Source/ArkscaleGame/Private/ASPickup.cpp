@@ -16,6 +16,7 @@ AASPickup::AASPickup()
     SetRootComponent(CollisionBox);
     CollisionBox->InitBoxExtent(FVector(25.0f));
     CollisionBox->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+    CollisionBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     CollisionBox->SetGenerateOverlapEvents(true);
 
     Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
@@ -45,6 +46,15 @@ bool AASPickup::TryPickup(UASInventoryComponent* Inventory)
     }
 
     bPickupInProgress = true;
+    if (!Item)
+    {
+        UASItemDefinition* FallbackItem = NewObject<UASItemDefinition>(this, NAME_None, RF_Transient);
+        FallbackItem->ItemId = FallbackItemId;
+        FallbackItem->DisplayName = NSLOCTEXT("Inventory", "ShardDisplayName", "Shard");
+        FallbackItem->MaxStack = 30;
+        Item = FallbackItem;
+    }
+
     if (!Inventory->TryAddItem(Item, Count))
     {
         bPickupInProgress = false;
