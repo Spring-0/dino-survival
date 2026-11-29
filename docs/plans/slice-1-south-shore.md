@@ -83,6 +83,11 @@ Human approval protocol (owner decision 2026-11-28): approval is recorded by the
 5. **Water plugin** is experimental; if it blocks, fall back to flat-water planes and record the limitation.
 6. **Codex trust** for the smoke worktree root must be granted once in the Codex app (human action).
 
+## Presentation backlog (owner notes 2026-11-29, post-M3 playtest)
+
+- Swim animations: the mannequin walks through water (no swim state in the template AnimBP). Target: M8 slice polish (or earlier if an anim pass lands); pair with the swim-depth tuning from the movement spec.
+- Mouse-wheel perspective zoom: scroll fully in -> first person; scroll out -> third person with a bounded zoom range relative to the player. Target: M4 camera polish (needs a wheel input action + boom-length/FP logic on ASCharacter).
+
 ## Version record
 
 UE 5.8 CL-58902052 · Git LFS 3.5.1 · Python 3.12.10 · FASTBuild v1.20 (required for UBT builds on this machine, see K-MCP-17) · Codex desktop app (CLI in `AppData\Local\OpenAI\Codex\bin`; app default model `gpt-6.2-sol` is unrelated to project tasks — project tasks pin the models above) · baseline `d3c69bf` · ArksSmoke fixture project exists in worktree `arkscale-wt-phase0` on branch `codex/phase-0-smoke` with `ModelContextProtocol`, `AllToolsets`, `CommonUI` enabled in `ArksSmoke.uproject`.
