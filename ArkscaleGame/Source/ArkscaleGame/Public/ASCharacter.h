@@ -69,7 +69,7 @@ protected:
     float MaxWalkSpeed = 400.0f;
 
 private:
-    UPROPERTY(EditAnywhere, Category = "Inventory")
+    UPROPERTY(VisibleAnywhere, Category = "Inventory")
     TObjectPtr<UASInventoryComponent> InventoryComponent;
 
     void EnsureDefaultInputAssets();

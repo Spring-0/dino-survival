@@ -2,6 +2,8 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/TextBlock.h"
@@ -30,6 +32,14 @@ TSharedRef<SWidget> UASInventoryWidget::RebuildWidget()
         Content->AddChildToVerticalBox(Title);
         Content->AddChildToVerticalBox(WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EntryList")));
     }
+    else if (WidgetTree && !GetWidgetFromName(TEXT("EntryList")))
+    {
+        UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
+        UOverlaySlot* DesignerSlot = Root->AddChildToOverlay(WidgetTree->RootWidget);
+        DesignerSlot->SetHorizontalAlignment(HAlign_Fill);
+        DesignerSlot->SetVerticalAlignment(VAlign_Fill);
+        WidgetTree->RootWidget = Root;
+    }
 
     return Super::RebuildWidget();
 }
@@ -38,6 +48,29 @@ void UASInventoryWidget::NativeConstruct()
 {
     SetIsFocusable(true);
     EntryList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("EntryList")));
+    if (!EntryList && WidgetTree)
+    {
+        if (!WidgetTree->RootWidget)
+        {
+            WidgetTree->RootWidget = WidgetTree->ConstructWidget<UCanvasPanel>();
+        }
+
+        UVerticalBox* List = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EntryList"));
+        if (UOverlay* Root = Cast<UOverlay>(WidgetTree->RootWidget))
+        {
+            UOverlaySlot* ListSlot = Root->AddChildToOverlay(List);
+            ListSlot->SetHorizontalAlignment(HAlign_Center);
+            ListSlot->SetVerticalAlignment(VAlign_Center);
+        }
+        else if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget))
+        {
+            UCanvasPanelSlot* ListSlot = Canvas->AddChildToCanvas(List);
+            ListSlot->SetAnchors(FAnchors(0.5f));
+            ListSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+            ListSlot->SetAutoSize(true);
+        }
+        EntryList = List;
+    }
     RefreshEntryList();
     Super::NativeConstruct();
 }

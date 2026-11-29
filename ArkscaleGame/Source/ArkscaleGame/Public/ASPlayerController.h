@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "ASPlayerController.generated.h"
 
+class UASInventoryComponent;
 class UASInventoryWidget;
 
 UCLASS()
@@ -13,6 +14,7 @@ class ARKSCALEGAME_API AASPlayerController : public APlayerController
 
 public:
     AASPlayerController();
+    virtual void SetPawn(APawn* InPawn) override;
 
     UFUNCTION(BlueprintCallable, Category = "Inventory")
     void ToggleInventory();
@@ -24,7 +26,10 @@ protected:
 private:
     void CloseInventory();
 
-    UPROPERTY(EditAnywhere, Category = "Inventory")
+    UFUNCTION()
+    void RefreshInventory(const UASInventoryComponent* Inventory);
+
+    UPROPERTY(Config, EditAnywhere, Category = "Inventory")
     TSubclassOf<UASInventoryWidget> InventoryWidgetClass;
 
     UPROPERTY(Transient)
