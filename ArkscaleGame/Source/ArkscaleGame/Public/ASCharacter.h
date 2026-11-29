@@ -52,7 +52,7 @@ protected:
     float MaxSprintSpeed = 600.0f;
 
     UPROPERTY(EditAnywhere, Category = "Movement")
-    float MaxWalkSpeed = 300.0f;
+    float MaxWalkSpeed = 400.0f;
 
 private:
     void EnsureDefaultInputAssets();
