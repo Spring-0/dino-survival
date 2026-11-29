@@ -13,5 +13,12 @@ public:
     AASPlayerController();
 
 protected:
+    virtual void Tick(float DeltaSeconds) override;
     virtual void SpawnPlayerCameraManager() override;
+
+private:
+    UPROPERTY(EditDefaultsOnly, Category = "Respawn")
+    float RespawnZThreshold = -1000.0f;
+
+    float LastRespawnAttemptTime = -2.0f;
 };
