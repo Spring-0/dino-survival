@@ -22,6 +22,8 @@ AASCharacter::AASCharacter()
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 360.0f, 0.0f);
     GetCharacterMovement()->MaxWalkSpeed = MaxWalkSpeed;
+    GetCharacterMovement()->JumpZVelocity = 450.0f;
+    GetCharacterMovement()->MaxSwimSpeed = 250.0f;
 
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);

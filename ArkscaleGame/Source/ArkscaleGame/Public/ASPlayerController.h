@@ -11,4 +11,7 @@ class ARKSCALEGAME_API AASPlayerController : public APlayerController
 
 public:
     AASPlayerController();
+
+protected:
+    virtual void SpawnPlayerCameraManager() override;
 };
