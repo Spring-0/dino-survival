@@ -16,5 +16,10 @@ __pycache__/
 .mcp.json
 .local/
 
+<<<<<<< HEAD
 **/Build/Windows/FileOpenOrder/
+=======
+/builds/
+>>>>>>> 7c0add8 (Dumpspace owner decision in K-MCP-11; ignore builds directory)
+
 
