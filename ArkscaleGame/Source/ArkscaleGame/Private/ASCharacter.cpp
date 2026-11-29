@@ -1,9 +1,12 @@
 #include "ASCharacter.h"
 
+#include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -13,6 +16,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "UObject/ConstructorHelpers.h"
 
 AASCharacter::AASCharacter()
 {
@@ -24,6 +28,15 @@ AASCharacter::AASCharacter()
     GetCharacterMovement()->MaxWalkSpeed = MaxWalkSpeed;
     GetCharacterMovement()->JumpZVelocity = 450.0f;
     GetCharacterMovement()->MaxSwimSpeed = 250.0f;
+
+    static ConstructorHelpers::FObjectFinder<USkeletalMesh> MannequinMesh(
+        TEXT("/Game/Mannequin/Character/Mesh/SK_Mannequin.SK_Mannequin"));
+    static ConstructorHelpers::FClassFinder<UAnimInstance> MannequinAnimClass(
+        TEXT("/Game/Mannequin/Animations/ThirdPerson_AnimBP.ThirdPerson_AnimBP_C"));
+
+    GetMesh()->SetSkeletalMesh(MannequinMesh.Object);
+    GetMesh()->SetAnimInstanceClass(MannequinAnimClass.Class);
+    GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -89.0f), FRotator(0.0f, -90.0f, 0.0f));
 
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
@@ -155,7 +168,7 @@ void AASCharacter::Look(const FInputActionValue& Value)
     const FVector2D LookAxisVector = Value.Get<FVector2D>();
 
     AddControllerYawInput(LookAxisVector.X);
-    AddControllerPitchInput(LookAxisVector.Y);
+    AddControllerPitchInput(bInvertLookPitch ? LookAxisVector.Y : -LookAxisVector.Y);
 }
 
 void AASCharacter::StartSprint()

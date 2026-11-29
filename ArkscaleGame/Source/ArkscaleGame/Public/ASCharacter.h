@@ -42,6 +42,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Input")
     TObjectPtr<UInputAction> LookAction;
 
+    UPROPERTY(EditAnywhere, Category = "Input")
+    bool bInvertLookPitch = false;
+
     UPROPERTY(EditDefaultsOnly, Category = "Input")
     TObjectPtr<UInputAction> SprintAction;
 
