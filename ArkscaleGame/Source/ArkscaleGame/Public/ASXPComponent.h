@@ -56,9 +56,8 @@ public:
     FASLevelUp OnLevelUp;
 
 private:
-    // Placeholder cumulative XP per level, starting with level 1 at index 0.
     UPROPERTY(EditDefaultsOnly, Category = "Progression")
-    TArray<float> LevelThresholds = {0.0f, 100.0f, 200.0f, 300.0f, 400.0f, 500.0f, 600.0f, 700.0f, 800.0f, 900.0f};
+    TArray<float> LevelThresholds = {0.0f, 30.0f, 80.0f, 150.0f, 250.0f, 400.0f, 600.0f, 850.0f, 1150.0f, 1500.0f};
 
     UPROPERTY(ReplicatedUsing = OnRep_Progress)
     FASXPProgress Progress;

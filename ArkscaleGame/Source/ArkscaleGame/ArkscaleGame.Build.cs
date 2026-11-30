@@ -18,5 +18,6 @@ public class ArkscaleGame : ModuleRules
             "CommonUI",
             "GameplayTags"
         });
+        PrivateDependencyModuleNames.Add("AssetRegistry");
     }
 }

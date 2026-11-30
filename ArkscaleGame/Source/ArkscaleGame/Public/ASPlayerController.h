@@ -4,8 +4,10 @@
 #include "GameFramework/PlayerController.h"
 #include "ASPlayerController.generated.h"
 
+class UASCraftingComponent;
 class UASInventoryComponent;
 class UASInventoryWidget;
+class UASRecipeDefinition;
 
 UCLASS()
 class ARKSCALEGAME_API AASPlayerController : public APlayerController
@@ -19,12 +21,18 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Inventory")
     void ToggleInventory();
 
+    bool IsInventoryOpen() const;
+    void SelectNumberedSlot(int32 SlotIndex);
+    static int32 GetNumberKeyIndex(const FKey& Key);
+
 protected:
+    virtual void SetupInputComponent() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SpawnPlayerCameraManager() override;
 
 private:
     void CloseInventory();
+    void RefreshRecipes();
 
     UFUNCTION()
     void RefreshInventory(const UASInventoryComponent* Inventory);
@@ -34,6 +42,12 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UASInventoryWidget> InventoryWidget;
+
+    UPROPERTY(VisibleAnywhere, Category = "Crafting")
+    TObjectPtr<UASCraftingComponent> CraftingComponent;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UASRecipeDefinition>> VisibleRecipes;
 
     UPROPERTY(EditDefaultsOnly, Category = "Respawn")
     float RespawnZThreshold = -1000.0f;
