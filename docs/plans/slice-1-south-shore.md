@@ -64,11 +64,14 @@ Environment: ~600 × 600 m playable: beach arc, treeline band, river mouth with 
 | --- | --- | --- |
 | Orchestrator, spec writer | Z.ai: GLM 5.3 | high for plans/specs |
 | Independent plan/code reviewer | Z.ai: GLM 5.3 | high |
+| Researcher (standing role, owner decision 2026-11-29) | Z.ai: GLM 5.3 (Flash for quick lookups) | researches missing elements, better implementations, libraries/premade assets; posts proposals to the PM, who has final say; accepted proposals are recorded and injected into future agent briefings |
 | Quick lookups, mechanical research | Z.ai: GLM 5.3 Flash | low |
 | Implementation (C++/Blueprint author) | OpenAI: GPT-6.2 Sol (owner decision 2026-11-28: Sol for all coding and agent work — quarter of Astra's cost; Codex-variant models retired) | medium default; high for StateTree/AI and taming state machines |
 | Complex problems or hard reasoning (fallback) | OpenAI: GPT-6.2 Astra | high; max only for hard-to-reverse decisions |
 | Mechanical edits (renames, config, INI) | OpenAI: GPT-6.2 Sol | low |
 | QA evidence review | Z.ai: GLM 5.3 | high; human performs playtest acceptance |
+
+Owner scope note (2026-11-29): the player inventory UI system comprises the inventory screen, a crafting menu (empty placeholder until recipes/items land), player stats display, and later the upgrade/engram view. M3 ships the inventory screen + empty crafting placeholder; stats and upgrades arrive with M4+.
 
 This review is the GLM second-reviewer trial from [phase0](../phase0.md): judge it on confirmed findings versus cost before making GLM a recurring reviewer. Codex desktop app runs editor writes from the trusted smoke worktree root with `.codex/config.toml` already configured (K-MCP-07). Editor write access stays with one writer per session. GLM never edits engine packages; review is read-only against candidate SHAs. Audit ledger: `.local/audit/audit.jsonl` per worktree, written by one process; at each human merge the verdict plus evidence filenames are copied into the Git review record (commit message or merged docs note) so the trail is reconstructable from the repository alone.
 
