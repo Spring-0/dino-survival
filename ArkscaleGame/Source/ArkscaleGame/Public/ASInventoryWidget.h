@@ -21,6 +21,24 @@ struct ARKSCALEGAME_API FASInventoryEntryUI
     FText Description;
 };
 
+USTRUCT(BlueprintType)
+struct ARKSCALEGAME_API FASCraftRow
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crafting")
+    FText DisplayName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crafting")
+    FText Ingredients;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crafting")
+    int32 RequiredLevel = 1;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crafting")
+    FText Station;
+};
+
 UCLASS(Blueprintable)
 class ARKSCALEGAME_API UASInventoryWidget : public UCommonUserWidget
 {
@@ -29,6 +47,9 @@ class ARKSCALEGAME_API UASInventoryWidget : public UCommonUserWidget
 public:
     UFUNCTION(BlueprintCallable, Category = "Inventory")
     void SetEntries(const TArray<FASInventoryEntryUI>& Entries);
+
+    UFUNCTION(BlueprintCallable, Category = "Crafting")
+    void SetRecipes(const TArray<FASCraftRow>& Recipes);
 
     UFUNCTION(BlueprintCallable, Category = "Inventory")
     void RequestClose();
@@ -52,7 +73,14 @@ protected:
 private:
     void EnsureCraftingSection();
     void RefreshEntryList();
+    void RefreshCraftingList();
 
     UPROPERTY(Transient)
     TObjectPtr<UVerticalBox> EntryList;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UVerticalBox> CraftingList;
+
+    UPROPERTY(Transient)
+    TArray<FASCraftRow> CraftRows;
 };
