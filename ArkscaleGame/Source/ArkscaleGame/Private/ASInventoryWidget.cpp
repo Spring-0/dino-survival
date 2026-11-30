@@ -62,7 +62,7 @@ TSharedRef<SWidget> UASInventoryWidget::RebuildWidget()
 
 void UASInventoryWidget::EnsureCraftingSection()
 {
-    UVerticalBox* CraftingList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("CraftingList")));
+    CraftingList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("CraftingList")));
     if (!CraftingList)
     {
         CraftingList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CraftingList"));
@@ -96,18 +96,13 @@ void UASInventoryWidget::EnsureCraftingSection()
         Header->SetText(NSLOCTEXT("Inventory", "CraftingHeader", "Crafting"));
         CraftingList->InsertChildAt(0, Header);
     }
-    if (!GetWidgetFromName(TEXT("CraftingPlaceholder")))
-    {
-        UTextBlock* Placeholder = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CraftingPlaceholder"));
-        Placeholder->SetText(NSLOCTEXT("Inventory", "CraftingPlaceholder", "No recipes yet"));
-        CraftingList->AddChildToVerticalBox(Placeholder);
-    }
 }
 
 void UASInventoryWidget::NativeConstruct()
 {
     SetIsFocusable(true);
     RefreshEntryList();
+    RefreshCraftingList();
     Super::NativeConstruct();
 }
 
@@ -146,6 +141,45 @@ void UASInventoryWidget::RefreshEntryList()
         Row->SetText(FText::Format(NSLOCTEXT("Inventory", "EntryFormat", "{0} x {1}"),
             Entry.DisplayName, FText::AsNumber(Entry.Count)));
         EntryList->AddChildToVerticalBox(Row);
+    }
+}
+
+void UASInventoryWidget::SetRecipes(const TArray<FASCraftRow>& Recipes)
+{
+    CraftRows = Recipes;
+    RefreshCraftingList();
+}
+
+void UASInventoryWidget::RefreshCraftingList()
+{
+    if (!CraftingList)
+    {
+        return;
+    }
+
+    const UWidget* Header = GetWidgetFromName(TEXT("CraftingHeader"));
+    for (int32 Index = CraftingList->GetChildrenCount() - 1; Index >= 0; --Index)
+    {
+        if (CraftingList->GetChildAt(Index) != Header)
+        {
+            CraftingList->RemoveChildAt(Index);
+        }
+    }
+
+    if (CraftRows.IsEmpty())
+    {
+        UTextBlock* Placeholder = WidgetTree->ConstructWidget<UTextBlock>();
+        Placeholder->SetText(NSLOCTEXT("Inventory", "CraftingPlaceholder", "No recipes yet"));
+        CraftingList->AddChildToVerticalBox(Placeholder);
+        return;
+    }
+
+    for (const FASCraftRow& Recipe : CraftRows)
+    {
+        UTextBlock* Row = WidgetTree->ConstructWidget<UTextBlock>();
+        Row->SetText(FText::Format(NSLOCTEXT("Inventory", "CraftingRowFormat", "{0}: {1} (Level {2}, {3})"),
+            Recipe.DisplayName, Recipe.Ingredients, FText::AsNumber(Recipe.RequiredLevel), Recipe.Station));
+        CraftingList->AddChildToVerticalBox(Row);
     }
 }
 
