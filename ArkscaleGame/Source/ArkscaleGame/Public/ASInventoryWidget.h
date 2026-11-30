@@ -50,6 +50,7 @@ protected:
     void OnCloseRequested();
 
 private:
+    void EnsureCraftingSection();
     void RefreshEntryList();
 
     UPROPERTY(Transient)

@@ -2,8 +2,6 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/TextBlock.h"
@@ -13,7 +11,14 @@
 
 TSharedRef<SWidget> UASInventoryWidget::RebuildWidget()
 {
-    if (WidgetTree && !WidgetTree->RootWidget)
+    if (!WidgetTree)
+    {
+        return Super::RebuildWidget();
+    }
+
+    EntryList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("EntryList")));
+    UVerticalBox* Content = nullptr;
+    if (!WidgetTree->RootWidget)
     {
         UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
         WidgetTree->RootWidget = Root;
@@ -25,52 +30,83 @@ TSharedRef<SWidget> UASInventoryWidget::RebuildWidget()
         PanelSlot->SetHorizontalAlignment(HAlign_Center);
         PanelSlot->SetVerticalAlignment(VAlign_Center);
 
-        UVerticalBox* Content = WidgetTree->ConstructWidget<UVerticalBox>();
+        Content = WidgetTree->ConstructWidget<UVerticalBox>();
         Panel->SetContent(Content);
         UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>();
         Title->SetText(NSLOCTEXT("Inventory", "PanelTitle", "Inventory (Tab to close)"));
         Content->AddChildToVerticalBox(Title);
-        Content->AddChildToVerticalBox(WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EntryList")));
     }
-    else if (WidgetTree && !GetWidgetFromName(TEXT("EntryList")))
+    else if (!EntryList)
     {
         UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
         UOverlaySlot* DesignerSlot = Root->AddChildToOverlay(WidgetTree->RootWidget);
         DesignerSlot->SetHorizontalAlignment(HAlign_Fill);
         DesignerSlot->SetVerticalAlignment(VAlign_Fill);
         WidgetTree->RootWidget = Root;
+
+        Content = WidgetTree->ConstructWidget<UVerticalBox>();
+        UOverlaySlot* ContentSlot = Root->AddChildToOverlay(Content);
+        ContentSlot->SetHorizontalAlignment(HAlign_Center);
+        ContentSlot->SetVerticalAlignment(VAlign_Center);
     }
 
+    if (Content)
+    {
+        EntryList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EntryList"));
+        Content->AddChildToVerticalBox(EntryList);
+    }
+    EnsureCraftingSection();
+
     return Super::RebuildWidget();
+}
+
+void UASInventoryWidget::EnsureCraftingSection()
+{
+    UVerticalBox* CraftingList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("CraftingList")));
+    if (!CraftingList)
+    {
+        CraftingList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CraftingList"));
+        UPanelWidget* Parent = EntryList->GetParent();
+        if (UVerticalBox* Content = Cast<UVerticalBox>(Parent))
+        {
+            Content->InsertChildAt(Content->GetChildIndex(EntryList) + 1, CraftingList);
+        }
+        else
+        {
+            UVerticalBox* StackedContent = WidgetTree->ConstructWidget<UVerticalBox>();
+            if (Parent)
+            {
+                const int32 EntryIndex = Parent->GetChildIndex(EntryList);
+                UPanelSlot* EntrySlot = EntryList->Slot;
+                Parent->RemoveChildAt(EntryIndex);
+                Parent->InsertChildAt(EntryIndex, StackedContent, EntrySlot);
+            }
+            else
+            {
+                WidgetTree->RootWidget = StackedContent;
+            }
+            StackedContent->AddChildToVerticalBox(EntryList);
+            StackedContent->AddChildToVerticalBox(CraftingList);
+        }
+    }
+
+    if (!GetWidgetFromName(TEXT("CraftingHeader")))
+    {
+        UTextBlock* Header = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CraftingHeader"));
+        Header->SetText(NSLOCTEXT("Inventory", "CraftingHeader", "Crafting"));
+        CraftingList->InsertChildAt(0, Header);
+    }
+    if (!GetWidgetFromName(TEXT("CraftingPlaceholder")))
+    {
+        UTextBlock* Placeholder = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CraftingPlaceholder"));
+        Placeholder->SetText(NSLOCTEXT("Inventory", "CraftingPlaceholder", "No recipes yet"));
+        CraftingList->AddChildToVerticalBox(Placeholder);
+    }
 }
 
 void UASInventoryWidget::NativeConstruct()
 {
     SetIsFocusable(true);
-    EntryList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("EntryList")));
-    if (!EntryList && WidgetTree)
-    {
-        if (!WidgetTree->RootWidget)
-        {
-            WidgetTree->RootWidget = WidgetTree->ConstructWidget<UCanvasPanel>();
-        }
-
-        UVerticalBox* List = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("EntryList"));
-        if (UOverlay* Root = Cast<UOverlay>(WidgetTree->RootWidget))
-        {
-            UOverlaySlot* ListSlot = Root->AddChildToOverlay(List);
-            ListSlot->SetHorizontalAlignment(HAlign_Center);
-            ListSlot->SetVerticalAlignment(VAlign_Center);
-        }
-        else if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget))
-        {
-            UCanvasPanelSlot* ListSlot = Canvas->AddChildToCanvas(List);
-            ListSlot->SetAnchors(FAnchors(0.5f));
-            ListSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-            ListSlot->SetAutoSize(true);
-        }
-        EntryList = List;
-    }
     RefreshEntryList();
     Super::NativeConstruct();
 }
