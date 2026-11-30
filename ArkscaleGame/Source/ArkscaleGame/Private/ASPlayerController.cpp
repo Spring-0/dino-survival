@@ -71,6 +71,11 @@ void AASPlayerController::ToggleInventory()
         return;
     }
 
+    if (AASCharacter* PossessedCharacter = Cast<AASCharacter>(GetPawn()); PossessedCharacter && PossessedCharacter->CancelPlacement())
+    {
+        return;
+    }
+
     if (!InventoryWidget)
     {
         InventoryWidget = CreateWidget<UASInventoryWidget>(this, InventoryWidgetClass);
@@ -217,6 +222,10 @@ void AASPlayerController::SelectNumberedSlot(int32 SlotIndex)
 
 void AASPlayerController::CloseInventory()
 {
+    if (AASCharacter* PossessedCharacter = Cast<AASCharacter>(GetPawn()))
+    {
+        PossessedCharacter->CancelPlacement();
+    }
     InventoryWidget->RemoveFromParent();
     VisibleRecipes.Reset();
     bShowMouseCursor = false;

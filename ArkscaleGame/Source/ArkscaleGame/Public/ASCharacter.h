@@ -14,6 +14,8 @@ class UASInventoryComponent;
 class UASStatsComponent;
 class UASXPComponent;
 class UStaticMeshComponent;
+class AStaticMeshActor;
+class UMaterialInterface;
 
 UCLASS()
 class ARKSCALEGAME_API AASCharacter : public ACharacter
@@ -26,10 +28,12 @@ public:
     UASInventoryComponent* GetInventoryComponent() const { return InventoryComponent; }
     UASXPComponent* GetXPComponent() const { return XPComponent; }
     void SelectHotbarSlot(int32 SlotIndex);
+    bool CancelPlacement();
 
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void UnPossessed() override;
     virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
@@ -99,10 +103,24 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ActiveMappingContext;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> CancelPlacementAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<AStaticMeshActor> PlacementGhost;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> PlacementGhostMaterial;
+
+    FName EquippedItemId;
     bool bSprintHeld = false;
     bool bSprintExhausted = false;
     double NextAttackTime = 0.0;
+    double NextCampfireCollectTime = 0.0;
 
     void EnsureDefaultInputAssets();
     void AddDefaultInputMappingContext();
+    void OnCancelPlacement();
+    void HandlePlacement();
+    bool UpdatePlacementGhost();
 };

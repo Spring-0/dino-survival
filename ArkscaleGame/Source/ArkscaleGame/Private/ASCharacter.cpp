@@ -1,6 +1,7 @@
 #include "ASCharacter.h"
 
 #include "Animation/AnimInstance.h"
+#include "ASCampfire.h"
 #include "ASHarvestable.h"
 #include "ASInventoryComponent.h"
 #include "ASItemDefinition.h"
@@ -16,7 +17,9 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -26,7 +29,17 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+constexpr float PlacementDistance = 350.0f;
+constexpr float PlacementMaxDistance = 600.0f;
+constexpr float PlacementMaxHeight = 300.0f;
+constexpr float PlacementHalfHeight = 50.0f;
+constexpr float CampfireCollectDistance = 250.0f;
+}
 
 AASCharacter::AASCharacter()
 {
@@ -68,6 +81,10 @@ AASCharacter::AASCharacter()
     ToolVisual->SetRelativeScale3D(FVector(0.2f));
     ToolVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     ToolVisual->SetVisibility(false);
+
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMaterial(
+        TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent"));
+    PlacementGhostMaterial = GhostMaterial.Object;
 }
 
 void AASCharacter::BeginPlay()
@@ -93,13 +110,37 @@ void AASCharacter::Tick(float DeltaSeconds)
     if (HasAuthority())
     {
         StatsComponent->UpdateSurvival(DeltaSeconds, bMoving, bSprinting);
+        if (IsValid(PlacementGhost))
+        {
+            UpdatePlacementGhost();
+        }
+
+        const double Now = GetWorld()->GetTimeSeconds();
+        if (IsPlayerControlled() && Now >= NextCampfireCollectTime)
+        {
+            NextCampfireCollectTime = Now + 2.0;
+            for (TActorIterator<AASCampfire> Campfire(GetWorld()); Campfire; ++Campfire)
+            {
+                if (FVector::DistSquared(GetActorLocation(), Campfire->GetActorLocation()) <= FMath::Square(CampfireCollectDistance))
+                {
+                    Campfire->TryCollectCooked(InventoryComponent);
+                }
+            }
+        }
     }
     bSprintExhausted |= bSprintHeld && StatsComponent->GetStamina().Current <= 0.0f;
     GetCharacterMovement()->MaxWalkSpeed = bSprinting && !bSprintExhausted ? MaxSprintSpeed : MaxWalkSpeed;
 }
 
+void AASCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    CancelPlacement();
+    Super::EndPlay(EndPlayReason);
+}
+
 void AASCharacter::UnPossessed()
 {
+    CancelPlacement();
     StopSprint();
     if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
     {
@@ -130,18 +171,21 @@ void AASCharacter::EnsureDefaultInputAssets()
         AttackAction->ValueType = EInputActionValueType::Boolean;
     }
 
+    CancelPlacementAction = NewObject<UInputAction>(this, NAME_None, RF_Transient);
+    CancelPlacementAction->ValueType = EInputActionValueType::Boolean;
+
     if (DefaultMappingContext)
     {
-        ActiveMappingContext = DefaultMappingContext;
+        ActiveMappingContext = DuplicateObject<UInputMappingContext>(DefaultMappingContext, this);
+        ActiveMappingContext->SetFlags(RF_Transient);
         if (!DefaultMappingContext->GetMappings().ContainsByPredicate([this](const FEnhancedActionKeyMapping& Mapping)
         {
             return Mapping.Action == AttackAction && Mapping.Key == EKeys::LeftMouseButton;
         }))
         {
-            ActiveMappingContext = DuplicateObject<UInputMappingContext>(DefaultMappingContext, this);
-            ActiveMappingContext->SetFlags(RF_Transient);
             ActiveMappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
         }
+        ActiveMappingContext->MapKey(CancelPlacementAction, EKeys::RightMouseButton);
         return;
     }
 
@@ -181,6 +225,7 @@ void AASCharacter::EnsureDefaultInputAssets()
     ActiveMappingContext->MapKey(InventoryToggleAction, EKeys::Tab);
     ActiveMappingContext->MapKey(InteractAction, EKeys::E);
     ActiveMappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
+    ActiveMappingContext->MapKey(CancelPlacementAction, EKeys::RightMouseButton);
 }
 
 void AASCharacter::AddDefaultInputMappingContext()
@@ -247,6 +292,7 @@ void AASCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
         }
 
         EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &AASCharacter::OnAttack);
+        EnhancedInputComponent->BindAction(CancelPlacementAction, ETriggerEvent::Started, this, &AASCharacter::OnCancelPlacement);
     }
 }
 
@@ -312,6 +358,18 @@ void AASCharacter::OnInteract()
         {
             Pickup->TryPickup(InventoryComponent);
         }
+        else if (AASCampfire* Campfire = Cast<AASCampfire>(Hit.GetActor()))
+        {
+            if (!Campfire->TryCookRequest(InventoryComponent, 1))
+            {
+                static const FName WoodId(TEXT("wood"));
+                const int32 Accepted = Campfire->AddFuel(FMath::Min(2, InventoryComponent->CountItem(WoodId)));
+                if (Accepted > 0)
+                {
+                    InventoryComponent->TryRemoveItem(WoodId, Accepted);
+                }
+            }
+        }
     }
 }
 
@@ -320,6 +378,13 @@ void AASCharacter::OnAttack()
     const AASPlayerController* PlayerController = Cast<AASPlayerController>(Controller);
     if (!HasAuthority() || (PlayerController && PlayerController->IsInventoryOpen()))
     {
+        return;
+    }
+
+    static const FGameplayTag PlaceableTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Placeable")));
+    if (CurrentToolTag.MatchesTag(PlaceableTag))
+    {
+        HandlePlacement();
         return;
     }
 
@@ -359,6 +424,105 @@ void AASCharacter::OnAttack()
     }
 }
 
+bool AASCharacter::CancelPlacement()
+{
+    AStaticMeshActor* Ghost = PlacementGhost.Get();
+    PlacementGhost = nullptr;
+    return IsValid(Ghost) && Ghost->Destroy();
+}
+
+void AASCharacter::OnCancelPlacement()
+{
+    CancelPlacement();
+}
+
+bool AASCharacter::UpdatePlacementGhost()
+{
+    const FVector PlayerLocation = GetActorLocation();
+    const FVector Aim = FollowCamera->GetComponentLocation()
+        + FollowCamera->GetForwardVector().GetSafeNormal2D() * PlacementDistance;
+    const FVector TraceCenter(Aim.X, Aim.Y, PlayerLocation.Z - PlacementHalfHeight);
+    const FVector TraceHeight(0.0f, 0.0f, PlacementMaxHeight);
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(PlacementGround), false, this);
+    Params.AddIgnoredActor(PlacementGhost.Get());
+    FHitResult Hit;
+    const bool bFloorHit = GetWorld()->LineTraceSingleByChannel(Hit, TraceCenter + TraceHeight, TraceCenter - TraceHeight,
+        ECC_Visibility, Params) && Hit.ImpactNormal.Z >= GetCharacterMovement()->GetWalkableFloorZ();
+    const FVector Location = Hit.ImpactPoint + FVector(0.0f, 0.0f, PlacementHalfHeight);
+    const bool bLegal = bFloorHit && FVector::DistSquared(PlayerLocation, Location) <= FMath::Square(PlacementMaxDistance)
+        && FMath::Abs(Location.Z - PlayerLocation.Z) <= PlacementMaxHeight;
+    PlacementGhost->SetActorHiddenInGame(!bLegal);
+    if (bLegal)
+    {
+        PlacementGhost->SetActorLocation(Location);
+    }
+    return bLegal;
+}
+
+void AASCharacter::HandlePlacement()
+{
+    if (InventoryComponent->CountItem(EquippedItemId) == 0)
+    {
+        CancelPlacement();
+        return;
+    }
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    if (!IsValid(PlacementGhost))
+    {
+        SpawnParams.ObjectFlags |= RF_Transient;
+        PlacementGhost = GetWorld()->SpawnActor<AStaticMeshActor>(GetActorLocation(), FRotator::ZeroRotator, SpawnParams);
+        if (PlacementGhost)
+        {
+            UStaticMeshComponent* GhostMesh = PlacementGhost->GetStaticMeshComponent();
+            GhostMesh->SetMobility(EComponentMobility::Movable);
+            GhostMesh->SetStaticMesh(ToolVisual->GetStaticMesh());
+            GhostMesh->SetMaterial(0, PlacementGhostMaterial);
+            GhostMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+            GhostMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+            GhostMesh->SetCastShadow(false);
+            UpdatePlacementGhost();
+        }
+        return;
+    }
+    if (!UpdatePlacementGhost())
+    {
+        return;
+    }
+
+    static const FGameplayTag CampfireTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Placeable.Campfire")));
+    const FTransform Transform = PlacementGhost->GetActorTransform();
+    AActor* Placed = nullptr;
+    if (CurrentToolTag == CampfireTag)
+    {
+        Placed = GetWorld()->SpawnActor<AASCampfire>(AASCampfire::StaticClass(), Transform, SpawnParams);
+    }
+    else if (AStaticMeshActor* Placeholder = GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Transform, SpawnParams))
+    {
+        UStaticMeshComponent* PlaceholderMesh = Placeholder->GetStaticMeshComponent();
+        PlaceholderMesh->SetMobility(EComponentMobility::Movable);
+        PlaceholderMesh->SetStaticMesh(ToolVisual->GetStaticMesh());
+        PlaceholderMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Placed = Placeholder;
+    }
+    if (!Placed)
+    {
+        return;
+    }
+    if (!InventoryComponent->TryRemoveItem(EquippedItemId, 1))
+    {
+        Placed->Destroy();
+    }
+    else if (InventoryComponent->CountItem(EquippedItemId) == 0)
+    {
+        EquippedItemId = NAME_None;
+        CurrentToolTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Tool.Hand")));
+        ToolVisual->SetVisibility(false);
+    }
+    CancelPlacement();
+}
+
 void AASCharacter::SelectHotbarSlot(int32 SlotIndex)
 {
     if (!HasAuthority() || SlotIndex < 0 || SlotIndex >= 5)
@@ -392,6 +556,8 @@ void AASCharacter::SelectHotbarSlot(int32 SlotIndex)
         }
         else
         {
+            CancelPlacement();
+            EquippedItemId = Item->ItemId;
             CurrentToolTag = Tag;
             ToolVisual->SetVisibility(true);
         }
