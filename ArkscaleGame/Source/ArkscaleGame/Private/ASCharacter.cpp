@@ -1,15 +1,21 @@
 #include "ASCharacter.h"
 
 #include "Animation/AnimInstance.h"
+#include "ASHarvestable.h"
 #include "ASInventoryComponent.h"
+#include "ASItemDefinition.h"
 #include "ASPickup.h"
 #include "ASPlayerController.h"
+#include "ASStatsComponent.h"
+#include "ASXPComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
@@ -24,7 +30,7 @@
 
 AASCharacter::AASCharacter()
 {
-    PrimaryActorTick.bCanEverTick = false;
+    PrimaryActorTick.bCanEverTick = true;
 
     bUseControllerRotationYaw = false;
     GetCharacterMovement()->bOrientRotationToMovement = true;
@@ -52,19 +58,90 @@ AASCharacter::AASCharacter()
     FollowCamera->bUsePawnControlRotation = false;
 
     InventoryComponent = CreateDefaultSubobject<UASInventoryComponent>(TEXT("InventoryComponent"));
+    StatsComponent = CreateDefaultSubobject<UASStatsComponent>(TEXT("StatsComponent"));
+    XPComponent = CreateDefaultSubobject<UASXPComponent>(TEXT("XPComponent"));
+
+    ToolVisual = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolVisual"));
+    ToolVisual->SetupAttachment(GetMesh(), TEXT("hand_r"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> ToolCube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    ToolVisual->SetStaticMesh(ToolCube.Object);
+    ToolVisual->SetRelativeScale3D(FVector(0.2f));
+    ToolVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ToolVisual->SetVisibility(false);
 }
 
 void AASCharacter::BeginPlay()
 {
+    CurrentToolTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Tool.Hand")));
     EnsureDefaultInputAssets();
     Super::BeginPlay();
     AddDefaultInputMappingContext();
 }
 
+void AASCharacter::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    if (!HasAuthority() && !IsLocallyControlled())
+    {
+        return;
+    }
+
+    const bool bMoving = GetVelocity().SizeSquared2D() > 1.0;
+    const bool bSprinting = bSprintHeld && bMoving && !bSprintExhausted && StatsComponent->GetStamina().Current > 0.0f;
+    bSprintExhausted |= bSprintHeld && StatsComponent->GetStamina().Current <= 0.0f;
+    if (HasAuthority())
+    {
+        StatsComponent->UpdateSurvival(DeltaSeconds, bMoving, bSprinting);
+    }
+    bSprintExhausted |= bSprintHeld && StatsComponent->GetStamina().Current <= 0.0f;
+    GetCharacterMovement()->MaxWalkSpeed = bSprinting && !bSprintExhausted ? MaxSprintSpeed : MaxWalkSpeed;
+}
+
+void AASCharacter::UnPossessed()
+{
+    StopSprint();
+    if (APlayerController* PlayerController = Cast<APlayerController>(Controller))
+    {
+        if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
+        {
+            if (UEnhancedInputLocalPlayerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+            {
+                if (ActiveMappingContext)
+                {
+                    Subsystem->RemoveMappingContext(ActiveMappingContext);
+                }
+            }
+        }
+    }
+    Super::UnPossessed();
+}
+
 void AASCharacter::EnsureDefaultInputAssets()
 {
+    if (ActiveMappingContext)
+    {
+        return;
+    }
+
+    if (!AttackAction)
+    {
+        AttackAction = NewObject<UInputAction>(this, NAME_None, RF_Transient);
+        AttackAction->ValueType = EInputActionValueType::Boolean;
+    }
+
     if (DefaultMappingContext)
     {
+        ActiveMappingContext = DefaultMappingContext;
+        if (!DefaultMappingContext->GetMappings().ContainsByPredicate([this](const FEnhancedActionKeyMapping& Mapping)
+        {
+            return Mapping.Action == AttackAction && Mapping.Key == EKeys::LeftMouseButton;
+        }))
+        {
+            ActiveMappingContext = DuplicateObject<UInputMappingContext>(DefaultMappingContext, this);
+            ActiveMappingContext->SetFlags(RF_Transient);
+            ActiveMappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
+        }
         return;
     }
 
@@ -87,22 +164,23 @@ void AASCharacter::EnsureDefaultInputAssets()
     InteractAction = NewObject<UInputAction>(this, NAME_None, RF_Transient);
     InteractAction->ValueType = EInputActionValueType::Boolean;
 
-    DefaultMappingContext = NewObject<UInputMappingContext>(this, NAME_None, RF_Transient);
+    ActiveMappingContext = NewObject<UInputMappingContext>(this, NAME_None, RF_Transient);
 
-    DefaultMappingContext->MapKey(MoveAction, EKeys::W).Modifiers.Add(
-        NewObject<UInputModifierSwizzleAxis>(DefaultMappingContext, NAME_None, RF_Transient));
-    DefaultMappingContext->MapKey(MoveAction, EKeys::A).Modifiers.Add(
-        NewObject<UInputModifierNegate>(DefaultMappingContext, NAME_None, RF_Transient));
-    FEnhancedActionKeyMapping& BackwardMapping = DefaultMappingContext->MapKey(MoveAction, EKeys::S);
-    BackwardMapping.Modifiers.Add(NewObject<UInputModifierNegate>(DefaultMappingContext, NAME_None, RF_Transient));
-    BackwardMapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(DefaultMappingContext, NAME_None, RF_Transient));
-    DefaultMappingContext->MapKey(MoveAction, EKeys::D);
+    ActiveMappingContext->MapKey(MoveAction, EKeys::W).Modifiers.Add(
+        NewObject<UInputModifierSwizzleAxis>(ActiveMappingContext, NAME_None, RF_Transient));
+    ActiveMappingContext->MapKey(MoveAction, EKeys::A).Modifiers.Add(
+        NewObject<UInputModifierNegate>(ActiveMappingContext, NAME_None, RF_Transient));
+    FEnhancedActionKeyMapping& BackwardMapping = ActiveMappingContext->MapKey(MoveAction, EKeys::S);
+    BackwardMapping.Modifiers.Add(NewObject<UInputModifierNegate>(ActiveMappingContext, NAME_None, RF_Transient));
+    BackwardMapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(ActiveMappingContext, NAME_None, RF_Transient));
+    ActiveMappingContext->MapKey(MoveAction, EKeys::D);
 
-    DefaultMappingContext->MapKey(LookAction, EKeys::Mouse2D);
-    DefaultMappingContext->MapKey(JumpAction, EKeys::SpaceBar);
-    DefaultMappingContext->MapKey(SprintAction, EKeys::LeftShift);
-    DefaultMappingContext->MapKey(InventoryToggleAction, EKeys::Tab);
-    DefaultMappingContext->MapKey(InteractAction, EKeys::E);
+    ActiveMappingContext->MapKey(LookAction, EKeys::Mouse2D);
+    ActiveMappingContext->MapKey(JumpAction, EKeys::SpaceBar);
+    ActiveMappingContext->MapKey(SprintAction, EKeys::LeftShift);
+    ActiveMappingContext->MapKey(InventoryToggleAction, EKeys::Tab);
+    ActiveMappingContext->MapKey(InteractAction, EKeys::E);
+    ActiveMappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
 }
 
 void AASCharacter::AddDefaultInputMappingContext()
@@ -113,9 +191,9 @@ void AASCharacter::AddDefaultInputMappingContext()
         {
             if (UEnhancedInputLocalPlayerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
             {
-                if (DefaultMappingContext)
+                if (ActiveMappingContext)
                 {
-                    Subsystem->AddMappingContext(DefaultMappingContext, 0);
+                    Subsystem->AddMappingContext(ActiveMappingContext, 0);
                 }
             }
         }
@@ -167,6 +245,8 @@ void AASCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
         {
             EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &AASCharacter::OnInteract);
         }
+
+        EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Started, this, &AASCharacter::OnAttack);
     }
 }
 
@@ -197,11 +277,13 @@ void AASCharacter::Look(const FInputActionValue& Value)
 
 void AASCharacter::StartSprint()
 {
-    GetCharacterMovement()->MaxWalkSpeed = MaxSprintSpeed;
+    bSprintHeld = true;
 }
 
 void AASCharacter::StopSprint()
 {
+    bSprintHeld = false;
+    bSprintExhausted = false;
     GetCharacterMovement()->MaxWalkSpeed = MaxWalkSpeed;
 }
 
@@ -230,5 +312,89 @@ void AASCharacter::OnInteract()
         {
             Pickup->TryPickup(InventoryComponent);
         }
+    }
+}
+
+void AASCharacter::OnAttack()
+{
+    const AASPlayerController* PlayerController = Cast<AASPlayerController>(Controller);
+    if (!HasAuthority() || (PlayerController && PlayerController->IsInventoryOpen()))
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    const double Now = World->GetTimeSeconds();
+    if (Now < NextAttackTime)
+    {
+        return;
+    }
+    NextAttackTime = Now + 0.5;
+
+    const FVector Start = GetActorLocation();
+    const FVector End = Start + GetActorForwardVector() * 220.0f;
+    FHitResult Hit;
+    if (!World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility,
+        FCollisionShape::MakeSphere(40.0f), FCollisionQueryParams(SCENE_QUERY_STAT(HarvestAttack), false, this)))
+    {
+        return;
+    }
+
+    AActor* HitActor = Hit.GetActor();
+    if (!HitActor || !HitActor->Implements<UASHarvestable>())
+    {
+        return;
+    }
+
+    TArray<FASYield> Yields;
+    IASHarvestable::Execute_ApplyHarvestHit(HitActor, this, CurrentToolTag, Hit, Yields);
+    bool bAddedYield = false;
+    for (const FASYield& Yield : Yields)
+    {
+        bAddedYield |= InventoryComponent->TryAddItem(Yield.Item.LoadSynchronous(), Yield.Count);
+    }
+    if (bAddedYield)
+    {
+        XPComponent->GrantXP(2.0f, EASXPSource::Harvest);
+    }
+}
+
+void AASCharacter::SelectHotbarSlot(int32 SlotIndex)
+{
+    if (!HasAuthority() || SlotIndex < 0 || SlotIndex >= 5)
+    {
+        return;
+    }
+
+    for (const FASInventoryEntry& Entry : InventoryComponent->GetEntries())
+    {
+        const UASItemDefinition* Item = Entry.Item;
+        if (!Item || !Item->ToolTag.IsValid() || SlotIndex-- != 0)
+        {
+            continue;
+        }
+
+        static const FGameplayTag BerryTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Food.Berry")));
+        static const FGameplayTag CookedMeatTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Food.CookedMeat")));
+        static const FGameplayTag RawMeatTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Food.RawMeat")));
+        const FGameplayTag Tag = Item->ToolTag;
+        const float HungerGain = Tag == BerryTag ? 8.0f : (Tag == CookedMeatTag ? 30.0f : (Tag == RawMeatTag ? 10.0f : 0.0f));
+        if (HungerGain > 0.0f)
+        {
+            if (InventoryComponent->TryRemoveItem(Item->ItemId, 1))
+            {
+                StatsComponent->ApplyHungerDelta(HungerGain);
+                if (Tag == CookedMeatTag)
+                {
+                    StatsComponent->ApplyHealthDelta(5.0f);
+                }
+            }
+        }
+        else
+        {
+            CurrentToolTag = Tag;
+            ToolVisual->SetVisibility(true);
+        }
+        return;
     }
 }

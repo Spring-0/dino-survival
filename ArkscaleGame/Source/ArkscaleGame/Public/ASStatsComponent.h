@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "TimerManager.h"
 #include "ASStatsComponent.generated.h"
 
 UENUM(BlueprintType)
@@ -58,19 +57,38 @@ public:
     UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Stats")
     void SetStatMax(EASStatType StatType, float NewMax);
 
+    void UpdateSurvival(float DeltaSeconds, bool bMoving, bool bSprinting);
+
     UPROPERTY(BlueprintAssignable, Category = "Stats")
     FASStatChanged OnStatChanged;
 
-protected:
-    virtual void BeginPlay() override;
-    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-
 private:
     UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
-    float HungerDecayPerSecond = 0.25f;
+    float HungerDecayPerSecond = 0.10f;
 
     UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
-    float StarvationHealthDrainPerSecond = 0.25f;
+    float MovingHungerMultiplier = 1.5f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float SprintHungerMultiplier = 3.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float StarvationHealthDrainPerSecond = 0.5f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float SprintStaminaDrainPerSecond = 10.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float IdleStaminaRegenPerSecond = 15.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float MovingStaminaRegenPerSecond = 6.0f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float HealthRegenPerSecond = 0.5f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+    float HealthRegenHungerThreshold = 80.0f;
 
     UPROPERTY(ReplicatedUsing = OnRep_Health)
     FASStatValue Health;
@@ -90,9 +108,6 @@ private:
     UFUNCTION()
     void OnRep_Stamina();
 
-    FTimerHandle HungerTimerHandle;
-
-    void TickHunger();
     void ApplyDelta(EASStatType StatType, FASStatValue& Stat, float Delta);
     void SetStatValue(EASStatType StatType, FASStatValue& Stat, float NewCurrent, float NewMax);
 };

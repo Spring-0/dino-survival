@@ -1,5 +1,6 @@
 #include "ASInventoryWidget.h"
 
+#include "ASPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Overlay.h"
@@ -117,6 +118,19 @@ FReply UASInventoryWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, c
         return FReply::Handled();
     }
 
+    const int32 Index = AASPlayerController::GetNumberKeyIndex(InKeyEvent.GetKey());
+    if (Index != INDEX_NONE)
+    {
+        if (!InKeyEvent.IsRepeat())
+        {
+            if (AASPlayerController* Controller = GetOwningPlayer<AASPlayerController>())
+            {
+                Controller->SelectNumberedSlot(Index);
+            }
+        }
+        return FReply::Handled();
+    }
+
     return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
 }
 
@@ -177,8 +191,11 @@ void UASInventoryWidget::RefreshCraftingList()
     for (const FASCraftRow& Recipe : CraftRows)
     {
         UTextBlock* Row = WidgetTree->ConstructWidget<UTextBlock>();
-        Row->SetText(FText::Format(NSLOCTEXT("Inventory", "CraftingRowFormat", "{0}: {1} (Level {2}, {3})"),
-            Recipe.DisplayName, Recipe.Ingredients, FText::AsNumber(Recipe.RequiredLevel), Recipe.Station));
+        const FText Details = FText::Format(NSLOCTEXT("Inventory", "CraftingRowFormat", "{0}: {1} (Level {2}, {3})"),
+            Recipe.DisplayName, Recipe.Ingredients, FText::AsNumber(Recipe.RequiredLevel), Recipe.Station);
+        Row->SetText(Recipe.RecipeNumber >= 1 && Recipe.RecipeNumber <= 9
+            ? FText::Format(NSLOCTEXT("Inventory", "CraftingNumberedRowFormat", "{0}. {1}"), FText::AsNumber(Recipe.RecipeNumber), Details)
+            : Details);
         CraftingList->AddChildToVerticalBox(Row);
     }
 }

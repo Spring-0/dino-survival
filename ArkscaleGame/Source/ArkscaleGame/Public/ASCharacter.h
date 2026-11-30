@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GameplayTagContainer.h"
 #include "InputActionValue.h"
 #include "ASCharacter.generated.h"
 
@@ -10,6 +11,9 @@ class USpringArmComponent;
 class UInputMappingContext;
 class UInputAction;
 class UASInventoryComponent;
+class UASStatsComponent;
+class UASXPComponent;
+class UStaticMeshComponent;
 
 UCLASS()
 class ARKSCALEGAME_API AASCharacter : public ACharacter
@@ -20,9 +24,13 @@ public:
     AASCharacter();
 
     UASInventoryComponent* GetInventoryComponent() const { return InventoryComponent; }
+    UASXPComponent* GetXPComponent() const { return XPComponent; }
+    void SelectHotbarSlot(int32 SlotIndex);
 
 protected:
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void UnPossessed() override;
     virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
     void Move(const FInputActionValue& Value);
@@ -31,6 +39,7 @@ protected:
     void StopSprint();
     void OnInventoryToggle();
     void OnInteract();
+    void OnAttack();
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<USpringArmComponent> CameraBoom;
@@ -62,6 +71,9 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Input")
     TObjectPtr<UInputAction> InteractAction;
 
+    UPROPERTY(EditDefaultsOnly, Category = "Input")
+    TObjectPtr<UInputAction> AttackAction;
+
     UPROPERTY(EditAnywhere, Category = "Movement")
     float MaxSprintSpeed = 600.0f;
 
@@ -71,6 +83,25 @@ protected:
 private:
     UPROPERTY(VisibleAnywhere, Category = "Inventory")
     TObjectPtr<UASInventoryComponent> InventoryComponent;
+
+    UPROPERTY(VisibleAnywhere, Category = "Stats")
+    TObjectPtr<UASStatsComponent> StatsComponent;
+
+    UPROPERTY(VisibleAnywhere, Category = "Progression")
+    TObjectPtr<UASXPComponent> XPComponent;
+
+    UPROPERTY(VisibleAnywhere, Category = "Equipment")
+    FGameplayTag CurrentToolTag;
+
+    UPROPERTY(VisibleAnywhere, Category = "Equipment")
+    TObjectPtr<UStaticMeshComponent> ToolVisual;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputMappingContext> ActiveMappingContext;
+
+    bool bSprintHeld = false;
+    bool bSprintExhausted = false;
+    double NextAttackTime = 0.0;
 
     void EnsureDefaultInputAssets();
     void AddDefaultInputMappingContext();

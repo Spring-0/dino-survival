@@ -1,13 +1,7 @@
 #include "ASStatsComponent.h"
 
-#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Net/UnrealNetwork.h"
-
-namespace
-{
-constexpr float HungerTimerInterval = 1.0f;
-}
 
 UASStatsComponent::UASStatsComponent()
 {
@@ -21,26 +15,6 @@ void UASStatsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
     DOREPLIFETIME(UASStatsComponent, Health);
     DOREPLIFETIME(UASStatsComponent, Hunger);
     DOREPLIFETIME(UASStatsComponent, Stamina);
-}
-
-void UASStatsComponent::BeginPlay()
-{
-    Super::BeginPlay();
-
-    if (GetOwner() && GetOwner()->HasAuthority())
-    {
-        GetWorld()->GetTimerManager().SetTimer(HungerTimerHandle, this, &UASStatsComponent::TickHunger, HungerTimerInterval, true);
-    }
-}
-
-void UASStatsComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-    if (UWorld* World = GetWorld())
-    {
-        World->GetTimerManager().ClearTimer(HungerTimerHandle);
-    }
-
-    Super::EndPlay(EndPlayReason);
 }
 
 void UASStatsComponent::ApplyHealthDelta(float Delta)
@@ -104,22 +78,33 @@ void UASStatsComponent::SetStatValue(EASStatType StatType, FASStatValue& Stat, f
     }
 }
 
-void UASStatsComponent::TickHunger()
+void UASStatsComponent::UpdateSurvival(float DeltaSeconds, bool bMoving, bool bSprinting)
 {
-    float StarvedSeconds = Hunger.Current == 0.0f ? HungerTimerInterval : 0.0f;
-    if (Hunger.Current > 0.0f && FMath::IsFinite(HungerDecayPerSecond) && HungerDecayPerSecond > 0.0f)
+    if (!GetOwner() || !GetOwner()->HasAuthority() || DeltaSeconds <= 0.0f)
     {
-        const float Decay = HungerDecayPerSecond * HungerTimerInterval;
-        if (Hunger.Current < Decay)
-        {
-            StarvedSeconds = HungerTimerInterval - Hunger.Current / HungerDecayPerSecond;
-        }
-        ApplyHungerDelta(-Decay);
+        return;
     }
 
-    if (Hunger.Current == 0.0f && StarvedSeconds > 0.0f && StarvationHealthDrainPerSecond > 0.0f)
+    const float StaminaRate = bSprinting ? -SprintStaminaDrainPerSecond
+        : (bMoving ? MovingStaminaRegenPerSecond : IdleStaminaRegenPerSecond);
+    ApplyStaminaDelta(StaminaRate * DeltaSeconds);
+
+    const float HungerRate = HungerDecayPerSecond * (bSprinting ? SprintHungerMultiplier
+        : (bMoving ? MovingHungerMultiplier : 1.0f));
+    const float PreviousHunger = Hunger.Current;
+    ApplyHungerDelta(-HungerRate * DeltaSeconds);
+
+    if (Hunger.Current == 0.0f)
     {
+        const float StarvedSeconds = PreviousHunger == 0.0f ? DeltaSeconds
+            : FMath::Max(0.0f, DeltaSeconds - PreviousHunger / HungerRate);
         ApplyHealthDelta(-StarvationHealthDrainPerSecond * StarvedSeconds);
+    }
+    else if (PreviousHunger >= HealthRegenHungerThreshold)
+    {
+        const float WellFedSeconds = Hunger.Current >= HealthRegenHungerThreshold ? DeltaSeconds
+            : (PreviousHunger - HealthRegenHungerThreshold) / HungerRate;
+        ApplyHealthDelta(HealthRegenPerSecond * WellFedSeconds);
     }
 }
 

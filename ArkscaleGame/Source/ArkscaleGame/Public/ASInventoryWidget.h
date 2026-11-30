@@ -26,6 +26,9 @@ struct ARKSCALEGAME_API FASCraftRow
 {
     GENERATED_BODY()
 
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Crafting")
+    int32 RecipeNumber = 0;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crafting")
     FText DisplayName;
 

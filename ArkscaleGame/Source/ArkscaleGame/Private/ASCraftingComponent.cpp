@@ -3,6 +3,7 @@
 #include "ASInventoryComponent.h"
 #include "ASItemDefinition.h"
 #include "ASRecipeDefinition.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/AssetManager.h"
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectGlobals.h"
@@ -130,6 +131,16 @@ TArray<TSoftObjectPtr<UASRecipeDefinition>> UASCraftingComponent::GetAllRecipes(
         if (IsValid(Recipe.LoadSynchronous()))
         {
             Recipes.Add(Recipe);
+        }
+    }
+    if (Recipes.IsEmpty())
+    {
+        TArray<FAssetData> Assets;
+        FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().GetAssetsByClass(
+            UASRecipeDefinition::StaticClass()->GetClassPathName(), Assets, true);
+        for (const FAssetData& Asset : Assets)
+        {
+            Recipes.Emplace(Asset.GetSoftObjectPath());
         }
     }
     return Recipes;
